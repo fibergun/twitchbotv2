@@ -72,6 +72,33 @@ Points and backgrounds are saved in `checkins.json`.
   your stream drops, viewers may be able to check in twice.
 - If you reject a check-in in the reward queue, the viewer keeps the points.
 
+## Test it while you are offline
+
+```bash
+go run . -test
+```
+
+Test mode uses your real Twitch chat, `config.json` and OBS overlays, but acts as
+if you are live. Finish "Connect it to Twitch" first, and close the normal bot.
+Then type commands in your own chat **with your streamer account**. The bot
+ignores its own account, and in test mode every viewer too.
+
+| Test command | What it does |
+|---|---|
+| `!test checkin` | Checks you in without the channel point reward |
+| `!test newstream` | Starts a new pretend stream, so you can check in again |
+
+- Points and purchases go to `checkins-test.json`, never to `checkins.json`. Close
+  the bot and delete that file to start from zero.
+- Timed messages are off.
+- It does not start while you are live, and stops when you go live. Twitch can take
+  a few minutes to report that, and viewers' check-ins are lost until you start
+  the normal bot.
+- Your chat is public, so anyone there sees your commands and the bot's replies.
+- To test the real reward, turn off its limit per user per stream on Twitch, redeem
+  it with your streamer account, and turn the limit back on. Twitch does not seem to
+  offer rewards with that limit while you are offline.
+
 ## Settings in config.json
 
 - **textCommands**: commands with a fixed reply. Upper/lower case is ignored, and
@@ -105,6 +132,7 @@ Restart the bot after changing settings.
 |---|---|
 | `main.go` | Connects all parts. Start reading here. |
 | `demo.go` | The `-demo` mode |
+| `testmode.go` | Checks that you are offline for the `-test` mode |
 | `internal/config` | Loads and checks `config.json` |
 | `internal/auth` | Login pages, saving and refreshing tokens |
 | `internal/twitchapi` | Requests to Twitch: send a message, look up a follow |
@@ -119,8 +147,8 @@ Run the tests with `go test ./...`.
 ## Good to know
 
 - `config.json` and `tokens.json` contain secrets. Git ignores them, but
-  don't open them on stream either. `checkins.json` is ignored too, because it
-  lists your viewers.
+  don't open them on stream either. `checkins.json` and `checkins-test.json` are
+  ignored too, because `checkins.json` lists your viewers.
 - Channel points need Affiliate or Partner status. Without it, the bot logs a
   warning and everything else keeps working.
 - BTTV, 7TV and FFZ emotes appear as plain text.
