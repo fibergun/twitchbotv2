@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Reward alerts overlay</title>
+<style>
+  body {
+    margin: 0;
+    height: 100vh;
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+    font: 700 32px/1.3 system-ui, sans-serif;
+    color: white;
+    text-align: center;
+    text-shadow: 0 0 6px black, 0 0 3px black;
+  }
+  #alert { opacity: 0; transition: opacity 0.3s; }
+  #alert.visible { opacity: 1; }
+  #alert-image { display: block; margin: 0 auto 16px; max-width: 80vw; max-height: 60vh; }
+  #alert-image[hidden] { display: none; }
+</style>
+</head>
+<body>
+<div id="alert">
+  <img id="alert-image" alt="" hidden>
+  <div id="alert-text"></div>
+</div>
+<script src="/overlay/connection.js"></script>
+<script>
+  const pauseBetweenAlerts = 500; // Milliseconds. Leaves time to fade out.
+
+  const alertElement = document.getElementById("alert");
+  const alertImage = document.getElementById("alert-image");
+  const alertText = document.getElementById("alert-text");
+
+  const waitingAlerts = [];
+  let isShowingAlert = false;
+
+  const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+
+  // Alerts are shown one at a time, so they never overlap.
+  async function showWaitingAlerts() {
+    if (isShowingAlert) return;
+    isShowingAlert = true;
+    while (waitingAlerts.length > 0) {
+      await showAlert(waitingAlerts.shift());
+    }
+    isShowingAlert = false;
+  }
+
+  async function showAlert(alert) {
+    alertText.textContent = `${alert.viewerName} redeemed ${alert.rewardTitle}`;
+    alertImage.hidden = !alert.imageUrl;
+    if (alert.imageUrl) alertImage.src = alert.imageUrl;
+
+    let sound = null;
+    if (alert.soundUrl) {
+      sound = new Audio(alert.soundUrl);
+      sound.play().catch((error) => console.warn("Could not play the sound:", error));
+    }
+
+    alertElement.classList.add("visible");
+    await wait(alert.durationSeconds * 1000);
+    alertElement.classList.remove("visible");
+    if (sound) sound.pause();
+    await wait(pauseBetweenAlerts);
+  }
+
+  connectToBot({
+    rewardAlert: (alert) => {
+      waitingAlerts.push(alert);
+      showWaitingAlerts();
+    },
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,36 @@
+{
+  "clientId": "your-client-id",
+  "clientSecret": "your-client-secret",
+  "broadcasterLogin": "your_channel_name",
+  "botLogin": "your_bot_account_name",
+  "port": 8080,
+
+  "textCommands": {
+    "!discord": "Join the Discord: https://discord.gg/your-invite",
+    "!socials": "Find me everywhere as @your_name"
+  },
+
+  "timedMessages": [
+    {
+      "message": "Enjoying the stream? Type !commands to see what I can do.",
+      "intervalMinutes": 20,
+      "minimumChatMessages": 5
+    }
+  ],
+
+  "rewardAlerts": [
+    {
+      "rewardTitle": "Example Reward",
+      "imageFile": "example.svg",
+      "soundFile": "example.wav",
+      "durationSeconds": 5,
+      "waitForApproval": false
+    }
+  ],
+
+  "chatOverlay": {
+    "hideBotMessages": false,
+    "hideCommands": false,
+    "hideOtherChannels": false
+  }
+}

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chat overlay</title>
+<style>
+  body {
+    margin: 0;
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    font: 600 22px/1.4 system-ui, sans-serif;
+    color: white;
+    text-shadow: 0 0 4px black, 0 0 2px black;
+  }
+  .message { padding: 4px 12px; overflow-wrap: anywhere; }
+  .emote { height: 1.4em; vertical-align: middle; }
+</style>
+</head>
+<body>
+<script src="/overlay/connection.js"></script>
+<script>
+  const maximumVisibleMessages = 30;
+  const defaultNameColor = "#b9a3e3";
+
+  // Chat is untrusted input: always use textContent, never innerHTML.
+  function showChatMessage(chatMessage) {
+    const messageElement = document.createElement("div");
+    messageElement.className = "message";
+    messageElement.dataset.messageId = chatMessage.messageId;
+    messageElement.dataset.viewerId = chatMessage.viewerId;
+
+    const nameElement = document.createElement("span");
+    nameElement.textContent = chatMessage.viewerName;
+    nameElement.style.color = chatMessage.viewerColor || defaultNameColor;
+    messageElement.append(nameElement, ": ");
+
+    for (const fragment of chatMessage.fragments) {
+      messageElement.append(fragment.emoteId ? createEmoteImage(fragment) : fragment.text);
+    }
+
+    document.body.append(messageElement);
+    const visibleMessages = document.querySelectorAll(".message");
+    if (visibleMessages.length > maximumVisibleMessages) visibleMessages[0].remove();
+  }
+
+  function createEmoteImage(fragment) {
+    const emoteImage = document.createElement("img");
+    emoteImage.className = "emote";
+    emoteImage.alt = fragment.text;
+    emoteImage.src = `https://static-cdn.jtvnw.net/emoticons/v2/${encodeURIComponent(fragment.emoteId)}/default/dark/2.0`;
+    return emoteImage;
+  }
+
+  function removeMessagesWhere(shouldRemove) {
+    for (const messageElement of document.querySelectorAll(".message")) {
+      if (shouldRemove(messageElement.dataset)) messageElement.remove();
+    }
+  }
+
+  connectToBot({
+    chatMessage: showChatMessage,
+    removeMessage: ({ messageId }) => removeMessagesWhere((message) => message.messageId === messageId),
+    removeViewerMessages: ({ viewerId }) => removeMessagesWhere((message) => message.viewerId === viewerId),
+    clearChat: () => removeMessagesWhere(() => true),
+  });
+</script>
+</body>
+</html>
