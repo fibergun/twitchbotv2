@@ -15,8 +15,9 @@ type Viewer struct {
 	Name string
 }
 
-// CommandHandler returns the text that the bot should reply with.
-type CommandHandler func(ctx context.Context, viewer Viewer) (string, error)
+// CommandHandler returns the text that the bot should reply with. The arguments
+// are the words after the command: "buy" and "red" for "!checkin buy red".
+type CommandHandler func(ctx context.Context, viewer Viewer, arguments []string) (string, error)
 
 type command struct {
 	handler  CommandHandler
@@ -66,7 +67,7 @@ func (registry *Registry) Has(commandName string) bool {
 
 // AddText adds a command that always gives the same reply.
 func (registry *Registry) AddText(commandName string, cooldown time.Duration, reply string) {
-	registry.Add(commandName, cooldown, func(context.Context, Viewer) (string, error) {
+	registry.Add(commandName, cooldown, func(context.Context, Viewer, []string) (string, error) {
 		return reply, nil
 	})
 }
@@ -82,7 +83,7 @@ func (registry *Registry) Run(ctx context.Context, messageText string, viewer Vi
 	if claim == nil {
 		return "", nil
 	}
-	reply, err := claim.command.handler(ctx, viewer)
+	reply, err := claim.command.handler(ctx, viewer, words[1:])
 	if err != nil {
 		registry.undoClaim(claim)
 	}

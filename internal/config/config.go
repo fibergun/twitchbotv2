@@ -19,6 +19,7 @@ type Config struct {
 	TimedMessages    []TimedMessage    `json:"timedMessages"`
 	RewardAlerts     []RewardAlert     `json:"rewardAlerts"`
 	ChatOverlay      ChatOverlay       `json:"chatOverlay"`
+	CheckIn          *CheckIn          `json:"checkIn"` // nil turns the check-in feature off.
 }
 
 // ChatOverlay chooses which messages the chat overlay leaves out. By default
@@ -48,6 +49,24 @@ type RewardAlert struct {
 	// done in the reward queue, so rejected or refunded ones never show.
 	// Rewards that skip the queue always show right away.
 	WaitForApproval bool `json:"waitForApproval"`
+}
+
+// CheckIn holds the settings of the check-in reward, its banner and the
+// backgrounds that viewers can buy with check-in points.
+type CheckIn struct {
+	RewardTitle       string       `json:"rewardTitle"`
+	PointsPerCheckIn  int          `json:"pointsPerCheckIn"`
+	DurationSeconds   int          `json:"durationSeconds"`
+	SoundFile         string       `json:"soundFile"`
+	StarterBackground string       `json:"starterBackground"` // Free for every viewer.
+	Backgrounds       []Background `json:"backgrounds"`
+}
+
+// Background is a banner image from the media folder.
+type Background struct {
+	Name      string `json:"name"` // What viewers type, for example in "!checkin buy red".
+	ImageFile string `json:"imageFile"`
+	Price     int    `json:"price"` // In check-in points.
 }
 
 func Load(filePath string) (Config, error) {
@@ -111,7 +130,49 @@ func (config Config) validate() error {
 			return errors.New("every reward alert needs a rewardTitle and a durationSeconds of at least 1")
 		}
 	}
+	if config.CheckIn != nil {
+		if err := config.CheckIn.validate(); err != nil {
+			return err
+		}
+		if _, found := config.FindRewardAlert(config.CheckIn.RewardTitle); found {
+			return fmt.Errorf("the reward %q is used for both checkIn and rewardAlerts: remove one of them", config.CheckIn.RewardTitle)
+		}
+	}
 	return nil
+}
+
+func (checkIn CheckIn) validate() error {
+	if checkIn.RewardTitle == "" || checkIn.PointsPerCheckIn < 1 || checkIn.DurationSeconds < 1 {
+		return errors.New("checkIn needs a rewardTitle, and a pointsPerCheckIn and durationSeconds of at least 1")
+	}
+	usedNames := make(map[string]bool)
+	for _, background := range checkIn.Backgrounds {
+		if background.Name == "" || strings.ContainsAny(background.Name, " \t") {
+			return fmt.Errorf("the check-in background name %q must be one word", background.Name)
+		}
+		if background.ImageFile == "" || background.Price < 0 {
+			return fmt.Errorf("the check-in background %q needs an imageFile and a price of 0 or more", background.Name)
+		}
+		lowercaseName := strings.ToLower(background.Name)
+		if usedNames[lowercaseName] {
+			return fmt.Errorf("the check-in background %q is listed twice (upper/lower case is ignored)", background.Name)
+		}
+		usedNames[lowercaseName] = true
+	}
+	if _, found := checkIn.FindBackground(checkIn.StarterBackground); !found {
+		return fmt.Errorf("the starterBackground %q is not in the list of check-in backgrounds", checkIn.StarterBackground)
+	}
+	return nil
+}
+
+// FindBackground returns the background with this name, ignoring upper/lower case.
+func (checkIn CheckIn) FindBackground(name string) (Background, bool) {
+	for _, background := range checkIn.Backgrounds {
+		if strings.EqualFold(background.Name, name) {
+			return background, true
+		}
+	}
+	return Background{}, false
 }
 
 // FindRewardAlert returns the alert for a reward title, ignoring upper/lower case.

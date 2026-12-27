@@ -117,12 +117,26 @@ func (client *Client) FollowedAt(ctx context.Context, broadcasterID, viewerID st
 }
 
 func (client *Client) IsStreamLive(ctx context.Context, broadcasterID string) (bool, error) {
+	_, isLive, err := client.StreamStartedAt(ctx, broadcasterID)
+	return isLive, err
+}
+
+// StreamStartedAt returns when the current stream started. The second result
+// is false if the channel is offline.
+func (client *Client) StreamStartedAt(ctx context.Context, broadcasterID string) (time.Time, bool, error) {
 	var response struct {
-		Data []struct{} `json:"data"` // Empty when the channel is offline.
+		Data []struct {
+			StartedAt time.Time `json:"started_at"`
+		} `json:"data"` // Empty when the channel is offline.
 	}
 	query := url.Values{"user_id": {broadcasterID}}
-	err := client.send(ctx, auth.Broadcaster, http.MethodGet, "/streams", query, nil, &response)
-	return len(response.Data) > 0, err
+	if err := client.send(ctx, auth.Broadcaster, http.MethodGet, "/streams", query, nil, &response); err != nil {
+		return time.Time{}, false, err
+	}
+	if len(response.Data) == 0 {
+		return time.Time{}, false, nil
+	}
+	return response.Data[0].StartedAt, true, nil
 }
 
 // SubscribeToEvent asks Twitch to send one type of event to a WebSocket session.

@@ -17,6 +17,7 @@ import (
 
 	"twitchbot/internal/auth"
 	"twitchbot/internal/chatcommands"
+	"twitchbot/internal/checkin"
 	"twitchbot/internal/config"
 	"twitchbot/internal/eventsub"
 	"twitchbot/internal/overlay"
@@ -25,11 +26,12 @@ import (
 )
 
 const (
-	configFilePath = "config.json"
-	tokenFilePath  = "tokens.json"
-	mediaFolder    = "media"
-	commandTimeout = 15 * time.Second
-	defaultPort    = 8080
+	configFilePath  = "config.json"
+	tokenFilePath   = "tokens.json"
+	checkInFilePath = "checkins.json"
+	mediaFolder     = "media"
+	commandTimeout  = 15 * time.Second
+	defaultPort     = 8080
 )
 
 func main() {
@@ -89,6 +91,13 @@ func runBot(ctx context.Context) error {
 	twitchClient := twitchapi.NewClient(settings.ClientID, authManager)
 
 	commandRegistry := chatcommands.NewRegistry()
+	checkInDesk, err := setUpCheckIns(settings.CheckIn, commandRegistry, twitchClient, broadcasterID, overlayServer)
+	if err != nil {
+		return err
+	}
+	if checkInDesk != nil {
+		go checkInDesk.WatchStream(ctx)
+	}
 	if err := chatcommands.AddStandardCommands(commandRegistry, settings.TextCommands, twitchClient, broadcasterID); err != nil {
 		return err
 	}
@@ -143,6 +152,10 @@ func runBot(ctx context.Context) error {
 			}
 		},
 		OnRewardRedemption: func(redemption eventsub.RewardRedemption) {
+			if checkInDesk != nil && strings.EqualFold(redemption.Reward.Title, settings.CheckIn.RewardTitle) {
+				go checkInDesk.HandleRedemption(ctx, redemption.ViewerID, redemption.ViewerName)
+				return
+			}
 			rewardAlert, found := settings.FindRewardAlert(redemption.Reward.Title)
 			if !found {
 				log.Printf("No alert in config.json for the reward %q", redemption.Reward.Title)
@@ -170,6 +183,34 @@ func runBot(ctx context.Context) error {
 	})
 	eventClient.Run(ctx) // Blocks until Ctrl+C.
 	return nil
+}
+
+// setUpCheckIns loads the saved check-ins and adds the !checkin command. It
+// returns nil if config.json has no checkIn section.
+func setUpCheckIns(
+	settings *config.CheckIn,
+	commandRegistry *chatcommands.Registry,
+	twitchClient *twitchapi.Client,
+	broadcasterID string,
+	overlayServer *overlay.Server,
+) (*checkin.Desk, error) {
+	if settings == nil {
+		log.Print("Check-ins are off: config.json has no checkIn section")
+		return nil, nil
+	}
+	book, err := checkin.OpenBook(checkInFilePath, *settings)
+	if err != nil {
+		return nil, err
+	}
+	checkin.AddCommand(commandRegistry, book)
+
+	return checkin.NewDesk(book,
+		func(ctx context.Context) (time.Time, bool, error) {
+			return twitchClient.StreamStartedAt(ctx, broadcasterID)
+		},
+		func(viewerName string, background config.Background) {
+			overlayServer.ShowCheckIn(viewerName, background, settings.SoundFile, settings.DurationSeconds)
+		}), nil
 }
 
 // startWebServer only listens on this computer (127.0.0.1), so nobody else on

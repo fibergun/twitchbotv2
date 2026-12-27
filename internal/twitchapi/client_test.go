@@ -58,3 +58,15 @@ func TestFollowedAt(t *testing.T) {
 		t.Fatalf("non-follower: got %v, %v", isFollowing, err)
 	}
 }
+
+func TestStreamStartedAt(t *testing.T) {
+	client := newTestClient(t, `{"data":[{"started_at":"2026-12-27T19:00:00Z"}]}`)
+	startedAt, isLive, err := client.StreamStartedAt(context.Background(), "1")
+	if err != nil || !isLive || startedAt.Hour() != 19 {
+		t.Fatalf("got %v, %v, %v", startedAt, isLive, err)
+	}
+	client = newTestClient(t, `{"data":[]}`)
+	if _, isLive, err := client.StreamStartedAt(context.Background(), "1"); err != nil || isLive {
+		t.Fatalf("offline: got %v, %v", isLive, err)
+	}
+}

@@ -32,5 +32,19 @@
     "hideBotMessages": false,
     "hideCommands": false,
     "hideOtherChannels": false
+  },
+
+  "checkIn": {
+    "rewardTitle": "Check-in",
+    "pointsPerCheckIn": 10,
+    "durationSeconds": 5,
+    "soundFile": "example.wav",
+    "starterBackground": "white",
+    "backgrounds": [
+      { "name": "white", "imageFile": "checkin-white.png", "price": 0 },
+      { "name": "red", "imageFile": "checkin-red.png", "price": 10 },
+      { "name": "blue", "imageFile": "checkin-blue.png", "price": 10 },
+      { "name": "green", "imageFile": "checkin-green.png", "price": 10 }
+    ]
   }
 }

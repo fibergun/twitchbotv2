@@ -17,6 +17,34 @@ func TestExampleConfigIsValid(t *testing.T) {
 	}
 }
 
+func TestCheckInSettings(t *testing.T) {
+	const white = `{"name": "white", "imageFile": "white.png", "price": 0}`
+	testCases := []struct {
+		situation, starter, backgrounds, rewardAlerts string
+		isValid                                       bool
+	}{
+		{"valid", "White", white, "", true},
+		{"unknown starter", "red", white, "", false},
+		{"name used twice", "white", white + `, {"name": "WHITE", "imageFile": "a.png"}`, "", false},
+		{"name of two words", "white", white + `, {"name": "dark red", "imageFile": "a.png"}`, "", false},
+		{"negative price", "white", white + `, {"name": "red", "imageFile": "a.png", "price": -1}`, "", false},
+		{"reward also used for an alert", "white", white, `{"rewardTitle": "check-in", "durationSeconds": 1}`, false},
+	}
+	for _, testCase := range testCases {
+		contents := `{"clientId": "a", "clientSecret": "b", "broadcasterLogin": "c", "botLogin": "d", "port": 8080,
+			"rewardAlerts": [` + testCase.rewardAlerts + `],
+			"checkIn": {"rewardTitle": "Check-in", "pointsPerCheckIn": 10, "durationSeconds": 5,
+				"starterBackground": "` + testCase.starter + `", "backgrounds": [` + testCase.backgrounds + `]}}`
+		filePath := filepath.Join(t.TempDir(), "config.json")
+		if err := os.WriteFile(filePath, []byte(contents), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Load(filePath); (err == nil) != testCase.isValid {
+			t.Errorf("%s: got error %v", testCase.situation, err)
+		}
+	}
+}
+
 func TestMisspelledSettingIsRefused(t *testing.T) {
 	filePath := filepath.Join(t.TempDir(), "config.json")
 	if err := os.WriteFile(filePath, []byte(`{"clientID2": "x"}`), 0o600); err != nil {

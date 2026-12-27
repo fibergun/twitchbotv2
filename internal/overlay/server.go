@@ -122,6 +122,19 @@ func (server *Server) ShowRewardAlert(alert config.RewardAlert, viewerName strin
 	}
 }
 
+// ShowCheckIn slides in the banner of a viewer who checked in.
+func (server *Server) ShowCheckIn(viewerName string, background config.Background, soundFile string, durationSeconds int) {
+	pagesReached := server.broadcast("checkIn", map[string]any{
+		"viewerName":      viewerName,
+		"imageUrl":        mediaURL(background.ImageFile),
+		"soundUrl":        mediaURL(soundFile),
+		"durationSeconds": durationSeconds,
+	})
+	if pagesReached == 0 {
+		log.Printf("The check-in banner of %s was not shown: no alerts overlay is open in OBS", viewerName)
+	}
+}
+
 func mediaURL(fileName string) string {
 	if fileName == "" {
 		return ""
