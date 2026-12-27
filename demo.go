@@ -23,7 +23,7 @@ func runDemo(ctx context.Context) error {
 	if err := startWebServer(demoPortFromConfig(), router); err != nil {
 		return err
 	}
-	log.Print("Demo mode: sending a fake message every 2 seconds and an alert every 10 seconds")
+	log.Print("Demo mode: sending a fake message every 2 seconds, and an alert or a check-in every 10 seconds")
 
 	exampleAlert := config.RewardAlert{
 		RewardTitle:     "Example Reward",
@@ -31,6 +31,13 @@ func runDemo(ctx context.Context) error {
 		SoundFile:       "example.wav",
 		DurationSeconds: 5,
 	}
+	checkInBackgrounds := []config.Background{
+		{Name: "white", ImageFile: "checkin-white.png"},
+		{Name: "red", ImageFile: "checkin-red.png"},
+		{Name: "blue", ImageFile: "checkin-blue.png"},
+		{Name: "green", ImageFile: "checkin-green.png"},
+	}
+	checkInCount := 0
 
 	ticker := time.NewTicker(2 * time.Second)
 	defer ticker.Stop()
@@ -52,7 +59,12 @@ func runDemo(ctx context.Context) error {
 		}
 		overlayServer.ShowChatMessage(message)
 
-		if messageNumber%5 == 1 {
+		switch messageNumber % 10 {
+		case 1:
+			background := checkInBackgrounds[checkInCount%len(checkInBackgrounds)]
+			overlayServer.ShowCheckIn("DemoViewer", background, "example.wav", 5)
+			checkInCount++
+		case 6:
 			overlayServer.ShowRewardAlert(exampleAlert, "DemoViewer")
 		}
 	}
