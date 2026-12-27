@@ -1,4 +1,4 @@
 config.json
-tokens.json
+tokens.json*
 checkins.json*
 .idea/
