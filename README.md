@@ -30,7 +30,7 @@ Stop the demo with Ctrl+C.
    - OAuth Redirect URL: `http://localhost:8080/auth/callback` (must match exactly)
    - Category: Chat Bot
    - Client Type: Confidential
-3. Copy `config.json` to `config.json` and fill it in.
+3. Copy `config.example.json` to `config.json` and fill it in.
 4. Run `go run .` and open the login links it prints. Log in with your main
    account for `broadcaster` and with the bot account for `bot`. A private
    browser window for the bot login avoids mixing them up.

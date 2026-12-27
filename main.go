@@ -55,7 +55,7 @@ func main() {
 func runBot(ctx context.Context) error {
 	settings, err := config.Load(configFilePath)
 	if errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("%s not found: copy config.json to %s and fill it in", configFilePath, configFilePath)
+		return fmt.Errorf("%s not found: copy config.example.json to %s and fill it in", configFilePath, configFilePath)
 	}
 	if err != nil {
 		return err
