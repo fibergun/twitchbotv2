@@ -123,6 +123,9 @@ func runBot(ctx context.Context, testMode bool) error {
 	}
 	if checkInDesk != nil {
 		go checkInDesk.WatchStream(ctx)
+		if testMode {
+			checkin.AddTestCommand(commandRegistry, checkInDesk)
+		}
 	}
 	if err := chatcommands.AddStandardCommands(commandRegistry, settings.TextCommands, twitchClient, broadcasterID); err != nil {
 		return err
