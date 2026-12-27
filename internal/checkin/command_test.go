@@ -16,7 +16,9 @@ func TestCheckInCommand(t *testing.T) {
 		{"!checkin", "Use !checkin buy"},
 		{"!checkin sell red", "Use !checkin buy"},
 		{"!checkin buy", "Use !checkin buy"},
+		{"!checkin balance", "You have 10 check-in points"},
 		{"!CheckIn BUY Red", "You bought red"},
+		{"!checkin balance", "You have 0 check-in points"},
 		{"!checkin set white", "will use white"},
 	} {
 		registry := chatcommands.NewRegistry() // A new one each time, so there is no cooldown.

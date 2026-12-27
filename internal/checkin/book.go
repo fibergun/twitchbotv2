@@ -111,6 +111,18 @@ func (book *Book) Equip(viewerID, viewerName, backgroundName string) string {
 	return fmt.Sprintf("Your next check-in will use %s.", background.Name)
 }
 
+// Balance returns the reply that tells a viewer how many points they have.
+func (book *Book) Balance(viewerID, viewerName string) string {
+	book.mutex.Lock()
+	defer book.mutex.Unlock()
+
+	points := book.viewerWhileLocked(viewerID, viewerName).Points
+	if points == 1 {
+		return "You have 1 check-in point."
+	}
+	return fmt.Sprintf("You have %d check-in points.", points)
+}
+
 // unknownBackgroundReply does not repeat what the viewer typed, so nobody can
 // make the bot say something nasty.
 const unknownBackgroundReply = "There is no background with that name."
