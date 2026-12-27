@@ -60,20 +60,22 @@ func (desk *Desk) WatchStream(ctx context.Context) {
 	}
 }
 
-// HandleRedemption checks a viewer in and shows their banner. It can take
-// minutes when the stream has only just started, so run it in a goroutine.
-func (desk *Desk) HandleRedemption(ctx context.Context, viewerID, viewerName string) {
+// HandleRedemption checks a viewer in and shows their banner. It returns whether
+// the check-in counted. It can take minutes when the stream has only just
+// started, so run it in a goroutine.
+func (desk *Desk) HandleRedemption(ctx context.Context, viewerID, viewerName string) bool {
 	startedAt, isLive := desk.waitUntilLive(ctx)
 	if !isLive {
 		log.Printf("The check-in of %s does not count, because the stream is not live", viewerName)
-		return
+		return false
 	}
 	background, accepted := desk.book.CheckIn(viewerID, viewerName, startedAt, time.Now())
 	if !accepted {
 		log.Printf("%s already checked in this stream", viewerName)
-		return
+		return false
 	}
 	desk.showBanner(viewerName, background)
+	return true
 }
 
 func (desk *Desk) waitUntilLive(ctx context.Context) (startedAt time.Time, isLive bool) {

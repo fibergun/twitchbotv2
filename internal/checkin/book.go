@@ -52,6 +52,15 @@ func (book *Book) updateStreamWhileLocked(startedAt, now time.Time) {
 	stream.LastLiveAt = now
 }
 
+// StartNewStream lets everyone check in again. Only test mode needs it, because
+// normally StreamIsLive notices a new stream by itself.
+func (book *Book) StartNewStream() {
+	book.mutex.Lock()
+	defer book.mutex.Unlock()
+	book.data.Stream.CheckedIn = make(map[string]bool)
+	book.saveWhileLocked()
+}
+
 // CheckIn gives the viewer their points and returns the background for their
 // banner. The second result is false if they already checked in this stream.
 func (book *Book) CheckIn(viewerID, viewerName string, streamStartedAt, now time.Time) (config.Background, bool) {
