@@ -77,8 +77,8 @@ Points and backgrounds are saved in `checkins.json`.
 - **textCommands**: commands with a fixed reply. Upper/lower case is ignored, and
   the names of built-in commands (`!ping`, `!commands`, `!followage`, and `!checkin`
   when check-ins are on) cannot be used.
-  A command can be used once every 5 seconds; for `!followage` that limit is
-  per viewer. For `!checkin` it is 2 seconds per viewer.
+  A command can be used once every 5 seconds; for `!followage` and
+  `!checkin` that limit is per viewer.
 - **timedMessages**: only posted while you are live, and only if viewers sent
   at least `minimumChatMessages` since the last post.
 - **rewardAlerts**: `rewardTitle` must match the reward's name on Twitch. Put

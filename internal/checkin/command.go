@@ -10,7 +10,7 @@ import (
 
 const (
 	commandName     = "!checkin"
-	commandCooldown = 2 * time.Second // Short, so viewers can buy and set right after each other.
+	commandCooldown = 5 * time.Second // Per viewer, shared by every form of the command.
 	usageReply      = "Use !checkin buy <name> to buy a background, !checkin set <name> to use one you own, or !checkin balance to see your points."
 )
 

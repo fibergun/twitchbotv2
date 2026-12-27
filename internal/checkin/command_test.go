@@ -30,3 +30,22 @@ func TestCheckInCommand(t *testing.T) {
 		expectReply(t, reply, testCase.expectedPart)
 	}
 }
+
+func TestCheckInCommandIsLimitedPerViewer(t *testing.T) {
+	book := openTestBook(t, filepath.Join(t.TempDir(), "checkins.json"), testSettings)
+	registry := chatcommands.NewRegistry()
+	AddCommand(registry, book)
+	run := func(viewerID, message string) string {
+		reply, err := registry.Run(context.Background(), message, chatcommands.Viewer{ID: viewerID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return reply
+	}
+
+	expectReply(t, run("1", "!checkin balance"), "You have 0")
+	if reply := run("1", "!checkin set white"); reply != "" {
+		t.Errorf("the same viewer got %q, expected no reply yet", reply)
+	}
+	expectReply(t, run("2", "!checkin balance"), "You have 0")
+}
