@@ -3,6 +3,7 @@ package chatcommands
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 )
@@ -62,9 +63,19 @@ func TestBuiltInNamesCannotBeReused(t *testing.T) {
 	}
 }
 
+func TestArgumentsAreTheWordsAfterTheCommand(t *testing.T) {
+	registry := NewRegistry()
+	registry.Add("!echo", 0, func(_ context.Context, _ Viewer, arguments []string) (string, error) {
+		return strings.Join(arguments, "|"), nil
+	})
+	if reply, _ := registry.Run(context.Background(), "!Echo  buy   Red ", Viewer{}); reply != "buy|Red" {
+		t.Errorf("got %q", reply)
+	}
+}
+
 func TestPerViewerCooldown(t *testing.T) {
 	registry := NewRegistry()
-	registry.AddPerViewer("!mine", time.Minute, func(_ context.Context, viewer Viewer) (string, error) {
+	registry.AddPerViewer("!mine", time.Minute, func(_ context.Context, viewer Viewer, _ []string) (string, error) {
 		return "hi " + viewer.Name, nil
 	})
 	run := func(viewer Viewer, expectedReply string) {
@@ -82,7 +93,7 @@ func TestPerViewerCooldown(t *testing.T) {
 func TestFailedCommandDoesNotStartCooldown(t *testing.T) {
 	registry := NewRegistry()
 	shouldFail := true
-	registry.Add("!flaky", time.Minute, func(context.Context, Viewer) (string, error) {
+	registry.Add("!flaky", time.Minute, func(context.Context, Viewer, []string) (string, error) {
 		if shouldFail {
 			return "", errors.New("Twitch is down")
 		}

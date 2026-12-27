@@ -18,7 +18,7 @@ type FollowChecker interface {
 // It returns an error if config.json uses the name of a built-in command.
 func AddStandardCommands(registry *Registry, textCommands map[string]string, followChecker FollowChecker, broadcasterID string) error {
 	registry.AddText("!ping", defaultCooldown, "Pong!")
-	registry.Add("!commands", defaultCooldown, func(context.Context, Viewer) (string, error) {
+	registry.Add("!commands", defaultCooldown, func(context.Context, Viewer, []string) (string, error) {
 		return "Commands: " + strings.Join(registry.Names(), ", "), nil
 	})
 	registry.AddPerViewer("!followage", defaultCooldown, followageHandler(followChecker, broadcasterID))
@@ -33,7 +33,7 @@ func AddStandardCommands(registry *Registry, textCommands map[string]string, fol
 }
 
 func followageHandler(followChecker FollowChecker, broadcasterID string) CommandHandler {
-	return func(ctx context.Context, viewer Viewer) (string, error) {
+	return func(ctx context.Context, viewer Viewer, _ []string) (string, error) {
 		if viewer.ID == broadcasterID {
 			return "You can't follow your own channel!", nil
 		}
