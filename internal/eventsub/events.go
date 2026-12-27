@@ -25,6 +25,7 @@ type MessageFragment struct {
 }
 
 type RewardRedemption struct {
+	ViewerID   string `json:"user_id"`
 	ViewerName string `json:"user_name"`
 	// "unfulfilled" while it waits in the reward queue, then "fulfilled" or
 	// "canceled". Rewards that skip the queue arrive as "fulfilled".
