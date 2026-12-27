@@ -19,6 +19,31 @@
   #alert.visible { opacity: 1; }
   #alert-image { display: block; margin: 0 auto 16px; max-width: 80vw; max-height: 60vh; }
   #alert-image[hidden] { display: none; }
+
+  /* The check-in banner waits just outside the right edge of the page. */
+  #check-in {
+    position: fixed;
+    top: 0;
+    right: 0;
+    width: 600px;
+    height: 150px;
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+    background: white; /* Keeps the text readable if the image is missing. */
+    visibility: hidden;
+    transform: translateX(100%);
+    transition: transform 0.4s ease-out, visibility 0.4s;
+  }
+  #check-in.visible { visibility: visible; transform: none; }
+  #check-in-image { position: absolute; width: 100%; height: 100%; object-fit: cover; }
+  #check-in-text {
+    position: relative; /* Puts the text in front of the image. */
+    padding: 0 24px;
+    overflow-wrap: anywhere;
+    color: #1a1a1a;
+    text-shadow: none;
+  }
 </style>
 </head>
 <body>
@@ -26,25 +51,40 @@
   <img id="alert-image" alt="" hidden>
   <div id="alert-text"></div>
 </div>
+<div id="check-in">
+  <img id="check-in-image" alt="">
+  <div id="check-in-text"></div>
+</div>
 <script src="/overlay/connection.js"></script>
 <script>
-  const pauseBetweenAlerts = 500; // Milliseconds. Leaves time to fade out.
+  const pauseBetweenAlerts = 500; // Milliseconds. Leaves time to fade or slide out.
 
   const alertElement = document.getElementById("alert");
   const alertImage = document.getElementById("alert-image");
   const alertText = document.getElementById("alert-text");
 
+  const checkInElement = document.getElementById("check-in");
+  const checkInImage = document.getElementById("check-in-image");
+  const checkInText = document.getElementById("check-in-text");
+
+  // Holds a function for every alert and check-in that still has to be shown.
   const waitingAlerts = [];
   let isShowingAlert = false;
 
   const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
-  // Alerts are shown one at a time, so they never overlap.
+  function addToQueue(showFunction) {
+    waitingAlerts.push(showFunction);
+    showWaitingAlerts();
+  }
+
+  // Alerts and check-ins are shown one at a time, so they never overlap.
   async function showWaitingAlerts() {
     if (isShowingAlert) return;
     isShowingAlert = true;
     while (waitingAlerts.length > 0) {
-      await showAlert(waitingAlerts.shift());
+      const showNext = waitingAlerts.shift();
+      await showNext();
     }
     isShowingAlert = false;
   }
@@ -54,24 +94,36 @@
     alertImage.hidden = !alert.imageUrl;
     if (alert.imageUrl) alertImage.src = alert.imageUrl;
 
+    await showWithSound(alertElement, alert);
+  }
+
+  async function showCheckIn(checkIn) {
+    checkInText.textContent = `${checkIn.viewerName} has checked in`;
+    // Load the image before the banner slides in. If it is missing, the banner is white.
+    await new Promise((resolve) => {
+      checkInImage.onload = checkInImage.onerror = resolve;
+      checkInImage.src = checkIn.imageUrl;
+    });
+    await showWithSound(checkInElement, checkIn);
+  }
+
+  async function showWithSound(element, { soundUrl, durationSeconds }) {
     let sound = null;
-    if (alert.soundUrl) {
-      sound = new Audio(alert.soundUrl);
+    if (soundUrl) {
+      sound = new Audio(soundUrl);
       sound.play().catch((error) => console.warn("Could not play the sound:", error));
     }
 
-    alertElement.classList.add("visible");
-    await wait(alert.durationSeconds * 1000);
-    alertElement.classList.remove("visible");
+    element.classList.add("visible");
+    await wait(durationSeconds * 1000);
+    element.classList.remove("visible");
     if (sound) sound.pause();
     await wait(pauseBetweenAlerts);
   }
 
   connectToBot({
-    rewardAlert: (alert) => {
-      waitingAlerts.push(alert);
-      showWaitingAlerts();
-    },
+    rewardAlert: (alert) => addToQueue(() => showAlert(alert)),
+    checkIn: (checkIn) => addToQueue(() => showCheckIn(checkIn)),
   });
 </script>
 </body>

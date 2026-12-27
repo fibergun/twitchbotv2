@@ -90,6 +90,24 @@ func TestPagesOnlyGetTheirUpdates(t *testing.T) {
 	}
 }
 
+func TestCheckInReachesTheAlertsPage(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	server, testServer := startTestServer(t)
+	alertsPage := connectPage(t, ctx, server, testServer, "rewardAlert,checkIn")
+
+	server.ShowCheckIn("Sam", config.Background{ImageFile: "red.png"}, "sound.wav", 5)
+	_, data, err := alertsPage.Read(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, expectedPart := range []string{`"type":"checkIn"`, `"viewerName":"Sam"`, `"/media/red.png"`, `"/media/sound.wav"`} {
+		if !strings.Contains(string(data), expectedPart) {
+			t.Errorf("%s is missing in %s", expectedPart, data)
+		}
+	}
+}
+
 func TestMediaFolderIsNotListed(t *testing.T) {
 	_, testServer := startTestServer(t)
 	for path, expectedStatus := range map[string]int{
