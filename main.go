@@ -36,7 +36,11 @@ const (
 
 func main() {
 	demoMode := flag.Bool("demo", false, "show fake chat and alerts in the overlays, without using Twitch")
+	testMode := flag.Bool("test", false, "try the bot in your real Twitch chat while you are offline")
 	flag.Parse()
+	if *demoMode && *testMode {
+		log.Fatal("Use -demo or -test, not both")
+	}
 
 	// ctx is cancelled when you press Ctrl+C, or when the system asks the bot to
 	// stop (SIGTERM, for example from systemd or Docker). That stops every part.
@@ -47,14 +51,14 @@ func main() {
 	if *demoMode {
 		err = runDemo(ctx)
 	} else {
-		err = runBot(ctx)
+		err = runBot(ctx, *testMode)
 	}
 	if err != nil && !errors.Is(err, context.Canceled) {
 		log.Fatal(err)
 	}
 }
 
-func runBot(ctx context.Context) error {
+func runBot(ctx context.Context, testMode bool) error {
 	settings, err := config.Load(configFilePath)
 	if errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("%s not found: copy config.example.json to %s and fill it in", configFilePath, configFilePath)
@@ -90,8 +94,30 @@ func runBot(ctx context.Context) error {
 	botID := authManager.UserID(auth.Bot)
 	twitchClient := twitchapi.NewClient(settings.ClientID, authManager)
 
+	isStreamLive := func(ctx context.Context) (bool, error) {
+		return twitchClient.IsStreamLive(ctx, broadcasterID)
+	}
+	streamStartedAt := func(ctx context.Context) (time.Time, bool, error) {
+		return twitchClient.StreamStartedAt(ctx, broadcasterID)
+	}
+	savedCheckIns := checkInFilePath
+	if testMode {
+		if err := makeSureStreamIsOffline(ctx, isStreamLive); err != nil {
+			return err
+		}
+		var stop context.CancelCauseFunc
+		ctx, stop = context.WithCancelCause(ctx)
+		defer stop(nil)
+		go stopWhenLive(ctx, isStreamLive, timeBetweenLiveChecks, stop)
+
+		testStartedAt := time.Now()
+		streamStartedAt = func(context.Context) (time.Time, bool, error) { return testStartedAt, true, nil }
+		savedCheckIns = testCheckInFilePath
+		log.Printf("TEST MODE: only %s can trigger the bot, and check-ins are saved in %s", settings.BroadcasterLogin, savedCheckIns)
+	}
+
 	commandRegistry := chatcommands.NewRegistry()
-	checkInDesk, err := setUpCheckIns(settings.CheckIn, commandRegistry, twitchClient, broadcasterID, overlayServer)
+	checkInDesk, err := setUpCheckIns(settings.CheckIn, savedCheckIns, commandRegistry, streamStartedAt, overlayServer)
 	if err != nil {
 		return err
 	}
@@ -102,14 +128,13 @@ func runBot(ctx context.Context) error {
 		return err
 	}
 
-	messageScheduler := timedmessages.NewScheduler(settings.TimedMessages,
-		func(ctx context.Context) (bool, error) {
-			return twitchClient.IsStreamLive(ctx, broadcasterID)
-		},
+	messageScheduler := timedmessages.NewScheduler(settings.TimedMessages, isStreamLive,
 		func(ctx context.Context, message string) error {
 			return twitchClient.SendChatMessage(ctx, broadcasterID, botID, message, "")
 		})
-	go messageScheduler.Run(ctx)
+	if !testMode {
+		go messageScheduler.Run(ctx)
+	}
 
 	// answerCommand runs in its own goroutine, so a slow Twitch request does
 	// not hold up other events.
@@ -127,6 +152,9 @@ func runBot(ctx context.Context) error {
 		}
 	}
 
+	// In test mode, viewers in your chat cannot trigger anything.
+	isIgnored := func(viewerID string) bool { return testMode && viewerID != broadcasterID }
+
 	eventClient := eventsub.NewClient(broadcasterID, twitchClient, eventsub.Handlers{
 		OnChatMessage: func(message eventsub.ChatMessage) {
 			// Never react to the bot itself, otherwise it could answer itself forever.
@@ -143,7 +171,7 @@ func runBot(ctx context.Context) error {
 				overlayServer.ShowChatMessage(message)
 			}
 
-			if isFromBot || isFromOtherChannel {
+			if isFromBot || isFromOtherChannel || isIgnored(message.ChatterID) {
 				return
 			}
 			messageScheduler.CountViewerMessage()
@@ -152,6 +180,9 @@ func runBot(ctx context.Context) error {
 			}
 		},
 		OnRewardRedemption: func(redemption eventsub.RewardRedemption) {
+			if isIgnored(redemption.ViewerID) {
+				return
+			}
 			if checkInDesk != nil && strings.EqualFold(redemption.Reward.Title, settings.CheckIn.RewardTitle) {
 				go checkInDesk.HandleRedemption(ctx, redemption.ViewerID, redemption.ViewerName)
 				return
@@ -169,7 +200,7 @@ func runBot(ctx context.Context) error {
 		},
 		OnRewardStatusChanged: func(redemption eventsub.RewardRedemption) {
 			rewardAlert, found := settings.FindRewardAlert(redemption.Reward.Title)
-			if found && rewardAlert.WaitForApproval && redemption.Status == "fulfilled" {
+			if found && rewardAlert.WaitForApproval && redemption.Status == "fulfilled" && !isIgnored(redemption.ViewerID) {
 				overlayServer.ShowRewardAlert(rewardAlert, redemption.ViewerName)
 			}
 		},
@@ -181,7 +212,10 @@ func runBot(ctx context.Context) error {
 		},
 		OnChatCleared: overlayServer.ClearChat,
 	})
-	eventClient.Run(ctx) // Blocks until Ctrl+C.
+	eventClient.Run(ctx) // Blocks until Ctrl+C, or until you go live in test mode.
+	if errors.Is(context.Cause(ctx), errStreamIsLive) {
+		return errStreamIsLive
+	}
 	return nil
 }
 
@@ -189,25 +223,22 @@ func runBot(ctx context.Context) error {
 // returns nil if config.json has no checkIn section.
 func setUpCheckIns(
 	settings *config.CheckIn,
+	filePath string,
 	commandRegistry *chatcommands.Registry,
-	twitchClient *twitchapi.Client,
-	broadcasterID string,
+	streamStartedAt func(ctx context.Context) (startedAt time.Time, isLive bool, err error),
 	overlayServer *overlay.Server,
 ) (*checkin.Desk, error) {
 	if settings == nil {
 		log.Print("Check-ins are off: config.json has no checkIn section")
 		return nil, nil
 	}
-	book, err := checkin.OpenBook(checkInFilePath, *settings)
+	book, err := checkin.OpenBook(filePath, *settings)
 	if err != nil {
 		return nil, err
 	}
 	checkin.AddCommand(commandRegistry, book)
 
-	return checkin.NewDesk(book,
-		func(ctx context.Context) (time.Time, bool, error) {
-			return twitchClient.StreamStartedAt(ctx, broadcasterID)
-		},
+	return checkin.NewDesk(book, streamStartedAt,
 		func(viewerName string, background config.Background) {
 			overlayServer.ShowCheckIn(viewerName, background, settings.SoundFile, settings.DurationSeconds)
 		}), nil

@@ -1,4 +1,5 @@
 config.json
 tokens.json*
 checkins.json*
+checkins-test.json*
 .idea/
