@@ -116,7 +116,8 @@ ignores its own account, and in test mode every viewer too.
 - **checkIn**: `pointsPerCheckIn` is what one check-in gives, and `durationSeconds`
   is how long the banner stays. A sound stops when the banner leaves. Each
   background needs a `name` of one word, an `imageFile` from the `media` folder and
-  a `price` in check-in points. Every viewer owns the `starterBackground` for free.
+  a `price` in check-in points. Images are 600x150 pixels and can be translucent.
+  Every viewer owns the `starterBackground` for free.
   The reward cannot also be in `rewardAlerts`.
 - **chatOverlay**: leave the bot's messages, commands (messages starting with
   `!`) or, during a shared chat, the other channels' messages out of the chat

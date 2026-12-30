@@ -30,11 +30,13 @@
     overflow: hidden;
     display: grid;
     place-items: center;
-    background: white; /* Keeps the text readable if the image is missing. */
     visibility: hidden;
     transform: translateX(100%);
     transition: transform 0.4s ease-out, visibility 0.4s;
   }
+  /* Keeps the text readable. Not for working images, or translucent parts would turn white. */
+  #check-in.image-missing { background: white; }
+  #check-in.image-missing #check-in-image { visibility: hidden; } /* Hides the broken image icon. */
   #check-in.visible { visibility: visible; transform: none; }
   #check-in-image { position: absolute; width: 100%; height: 100%; object-fit: cover; }
   #check-in-text {
@@ -42,7 +44,8 @@
     padding: 0 24px;
     overflow-wrap: anywhere;
     color: #1a1a1a;
-    text-shadow: none;
+    /* A thin light outline, for when the game shows through a translucent image. */
+    text-shadow: 1.5px 1.5px 1px white, -1.5px 1.5px 1px white, 1.5px -1.5px 1px white, -1.5px -1.5px 1px white;
   }
 </style>
 </head>
@@ -100,10 +103,12 @@
   async function showCheckIn(checkIn) {
     checkInText.textContent = `${checkIn.viewerName} has checked in`;
     // Load the image before the banner slides in. If it is missing, the banner is white.
-    await new Promise((resolve) => {
-      checkInImage.onload = checkInImage.onerror = resolve;
+    const isImageLoaded = await new Promise((resolve) => {
+      checkInImage.onload = () => resolve(true);
+      checkInImage.onerror = () => resolve(false);
       checkInImage.src = checkIn.imageUrl;
     });
+    checkInElement.classList.toggle("image-missing", !isImageLoaded);
     await showWithSound(checkInElement, checkIn);
   }
 
