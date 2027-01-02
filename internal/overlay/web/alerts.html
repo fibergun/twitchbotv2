@@ -74,6 +74,27 @@
   const waitingAlerts = [];
   let isShowingAlert = false;
 
+  // OBS only starts recording this page's audio once it hears something, and
+  // stops about 2 seconds after the page goes quiet. That cuts off the start of
+  // every sound. Silence does not count, so a tone that is too low and too soft
+  // for people to hear keeps the recording going between alerts.
+  const audioContext = new AudioContext();
+  const keepAwakeTone = new OscillatorNode(audioContext, { frequency: 20 }); // In Hz.
+  const keepAwakeVolume = new GainNode(audioContext, { gain: 0.001 }); // Much lower counts as silence.
+  keepAwakeTone.connect(keepAwakeVolume).connect(audioContext.destination);
+  keepAwakeTone.start();
+
+  function playSound(soundUrl) {
+    const sound = new Audio(soundUrl);
+    // Play it through the audio that is already running. In a normal browser
+    // that only runs after a click on the page, so leave the sound alone there.
+    if (audioContext.state === "running") {
+      audioContext.createMediaElementSource(sound).connect(audioContext.destination);
+    }
+    sound.play().catch((error) => console.warn("Could not play the sound:", error));
+    return sound;
+  }
+
   const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
   function addToQueue(showFunction) {
@@ -113,11 +134,7 @@
   }
 
   async function showWithSound(element, { soundUrl, durationSeconds }) {
-    let sound = null;
-    if (soundUrl) {
-      sound = new Audio(soundUrl);
-      sound.play().catch((error) => console.warn("Could not play the sound:", error));
-    }
+    const sound = soundUrl ? playSound(soundUrl) : null;
 
     element.classList.add("visible");
     await wait(durationSeconds * 1000);

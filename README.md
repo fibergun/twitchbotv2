@@ -152,4 +152,6 @@ Run the tests with `go test ./...`.
   ignored too, because `checkins.json` lists your viewers.
 - Channel points need Affiliate or Partner status. Without it, the bot logs a
   warning and everything else keeps working.
+- The alerts overlay constantly plays a tone that is too low and soft to hear.
+  Without it, OBS cuts off the start of every sound on stream and in recordings.
 - BTTV, 7TV and FFZ emotes appear as plain text.
